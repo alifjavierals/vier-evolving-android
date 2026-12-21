@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
 import android.webkit.GeolocationPermissions
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -27,21 +28,24 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import java.io.File
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private var cameraPhotoUri: Uri? = null
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val callback = filePathCallback ?: return@registerForActivityResult
         if (result.resultCode == Activity.RESULT_OK) {
-            val data = result.data
-            val uri = data?.data
-            if (uri != null) {
-                callback.onReceiveValue(arrayOf(uri))
+            val dataUri = result.data?.data
+            val finalUri = dataUri ?: cameraPhotoUri
+            if (finalUri != null) {
+                callback.onReceiveValue(arrayOf(finalUri))
             } else {
                 callback.onReceiveValue(null)
             }
@@ -49,6 +53,7 @@ class MainActivity : AppCompatActivity() {
             callback.onReceiveValue(null)
         }
         filePathCallback = null
+        cameraPhotoUri = null
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -93,14 +98,32 @@ class MainActivity : AppCompatActivity() {
             ): Boolean {
                 this@MainActivity.filePathCallback?.onReceiveValue(null)
                 this@MainActivity.filePathCallback = filePathCallback
+                cameraPhotoUri = null
                 return try {
-                    val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
-                        type = "image/*"
+                    if (fileChooserParams?.isCaptureEnabled == true) {
+                        val photoFile = File.createTempFile("vier_cam_", ".jpg", cacheDir)
+                        val uri = FileProvider.getUriForFile(
+                            this@MainActivity,
+                            "${applicationContext.packageName}.fileprovider",
+                            photoFile
+                        )
+                        cameraPhotoUri = uri
+                        val camIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                            putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        fileChooserLauncher.launch(camIntent)
+                    } else {
+                        val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                            type = "image/*"
+                        }
+                        fileChooserLauncher.launch(intent)
                     }
-                    fileChooserLauncher.launch(intent)
                     true
                 } catch (e: Exception) {
                     this@MainActivity.filePathCallback = null
+                    cameraPhotoUri = null
                     false
                 }
             }
