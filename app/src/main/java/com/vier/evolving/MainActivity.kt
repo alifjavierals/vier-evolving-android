@@ -153,6 +153,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onPause() {
+        super.onPause()
+        triggerWidgetRefresh(this)
+    }
+
     private fun requestRuntimePermissions() {
         val perms = arrayOf(
             Manifest.permission.CAMERA,

@@ -63,8 +63,10 @@ class VierWidgetProvider : AppWidgetProvider() {
         val baseUrl = MainActivity.getSavedWebAppUrl(context)
         if (baseUrl.isBlank()) {
             views.setTextViewText(R.id.txtWidgetTitle, "Vier Evolving")
-            views.setTextViewText(R.id.txtWidgetStats, "Buka app & tempel URL Apps Script")
-            views.setTextViewText(R.id.txtWidgetTodo, "Ketuk untuk mulai setup")
+            views.setTextViewText(R.id.txtWidgetStreak, "🔥 -")
+            views.setTextViewText(R.id.txtWidgetHabit, "🌿 -")
+            views.setTextViewText(R.id.txtWidgetSaldo, "Rp -")
+            views.setTextViewText(R.id.txtWidgetTodo, "Ketuk untuk tempel URL Apps Script")
             appWidgetManager.updateAppWidget(appWidgetId, views)
             return
         }
@@ -92,7 +94,9 @@ class VierWidgetProvider : AppWidgetProvider() {
                 val saldoRp = "Rp " + NumberFormat.getNumberInstance(Locale("id", "ID")).format(saldo)
 
                 views.setTextViewText(R.id.txtWidgetTitle, "Vier Evolving • Lv $level ($xp XP)")
-                views.setTextViewText(R.id.txtWidgetStats, "🔥 ${streak}h  •  🌿 $habit  •  💳 $saldoRp")
+                views.setTextViewText(R.id.txtWidgetStreak, "🔥 ${streak}h")
+                views.setTextViewText(R.id.txtWidgetHabit, "🌿 $habit")
+                views.setTextViewText(R.id.txtWidgetSaldo, saldoRp)
                 views.setTextViewText(R.id.txtWidgetTodo, "🎯 $nextTodo")
                 appWidgetManager.updateAppWidget(appWidgetId, views)
             } catch (_: Exception) {
