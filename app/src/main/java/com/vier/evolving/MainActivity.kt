@@ -99,39 +99,24 @@ class MainActivity : AppCompatActivity() {
                 this@MainActivity.filePathCallback?.onReceiveValue(null)
                 this@MainActivity.filePathCallback = filePathCallback
                 cameraPhotoUri = null
-                return try {
-                    val photoFile = File.createTempFile("vier_cam_", ".jpg", cacheDir)
-                    val uri = FileProvider.getUriForFile(
-                        this@MainActivity,
-                        "${applicationContext.packageName}.fileprovider",
-                        photoFile
-                    )
-                    cameraPhotoUri = uri
 
-                    val camIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
-                        putExtra(MediaStore.EXTRA_OUTPUT, uri)
-                        addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-
-                    if (fileChooserParams?.isCaptureEnabled == true) {
-                        fileChooserLauncher.launch(camIntent)
-                    } else {
-                        val galleryIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "image/*"
+                val options = arrayOf("📸 Buka Kamera (Cekrek Langsung)", "🖼️ Pilih dari Galeri")
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Pilih Sumber Foto")
+                    .setItems(options) { _, which ->
+                        if (which == 0) {
+                            launchDirectCamera()
+                        } else {
+                            launchGalleryPicker()
                         }
-                        val chooser = Intent.createChooser(galleryIntent, "Ambil Foto atau Pilih Galeri").apply {
-                            putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camIntent))
-                        }
-                        fileChooserLauncher.launch(chooser)
                     }
-                    true
-                } catch (e: Exception) {
-                    this@MainActivity.filePathCallback = null
-                    cameraPhotoUri = null
-                    false
-                }
+                    .setOnCancelListener {
+                        this@MainActivity.filePathCallback?.onReceiveValue(null)
+                        this@MainActivity.filePathCallback = null
+                        cameraPhotoUri = null
+                    }
+                    .show()
+                return true
             }
         }
 
@@ -156,6 +141,49 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         triggerWidgetRefresh(this)
+    }
+
+    private fun launchDirectCamera() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Izinkan akses Kamera dulu lalu coba lagi", Toast.LENGTH_SHORT).show()
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), 102)
+            filePathCallback?.onReceiveValue(null)
+            filePathCallback = null
+            return
+        }
+        try {
+            val photoFile = File.createTempFile("vier_cam_", ".jpg", cacheDir)
+            val uri = FileProvider.getUriForFile(
+                this,
+                "${applicationContext.packageName}.fileprovider",
+                photoFile
+            )
+            cameraPhotoUri = uri
+            val camIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            fileChooserLauncher.launch(camIntent)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Gagal membuka kamera: ${e.message}", Toast.LENGTH_SHORT).show()
+            filePathCallback?.onReceiveValue(null)
+            filePathCallback = null
+            cameraPhotoUri = null
+        }
+    }
+
+    private fun launchGalleryPicker() {
+        try {
+            val galleryIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+            }
+            fileChooserLauncher.launch(galleryIntent)
+        } catch (e: Exception) {
+            filePathCallback?.onReceiveValue(null)
+            filePathCallback = null
+        }
     }
 
     private fun requestRuntimePermissions() {
