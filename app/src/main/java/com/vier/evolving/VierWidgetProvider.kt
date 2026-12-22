@@ -11,6 +11,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 
@@ -35,6 +37,28 @@ class VierWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    private fun fetchFollowingRedirects(startUrl: String): String {
+        var currentUrl = startUrl
+        repeat(5) {
+            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = false
+                connectTimeout = 12000
+                readTimeout = 12000
+                setRequestProperty("User-Agent", "VierEvolvingAndroid/1.0")
+            }
+            val code = conn.responseCode
+            if (code in 300..399) {
+                val loc = conn.getHeaderField("Location") ?: return ""
+                currentUrl = loc
+                conn.disconnect()
+            } else {
+                return conn.inputStream.bufferedReader().use { it.readText() }
+            }
+        }
+        return ""
+    }
+
     private fun updateWidget(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -42,7 +66,6 @@ class VierWidgetProvider : AppWidgetProvider() {
     ) {
         val views = RemoteViews(context.packageName, R.layout.widget_vier)
 
-        // Tap widget -> open Vier Evolving app
         val openIntent = Intent(context, MainActivity::class.java)
         val openPending = PendingIntent.getActivity(
             context, 0, openIntent,
@@ -50,7 +73,6 @@ class VierWidgetProvider : AppWidgetProvider() {
         )
         views.setOnClickPendingIntent(R.id.widgetRoot, openPending)
 
-        // Tap refresh -> reload JSON from Apps Script
         val refreshIntent = Intent(context, VierWidgetProvider::class.java).apply {
             action = ACTION_REFRESH
         }
@@ -63,9 +85,7 @@ class VierWidgetProvider : AppWidgetProvider() {
         val baseUrl = MainActivity.getSavedWebAppUrl(context)
         if (baseUrl.isBlank()) {
             views.setTextViewText(R.id.txtWidgetTitle, "Vier Evolving")
-            views.setTextViewText(R.id.txtWidgetStreak, "🔥 -")
-            views.setTextViewText(R.id.txtWidgetHabit, "🌿 -")
-            views.setTextViewText(R.id.txtWidgetSaldo, "Rp -")
+            views.setTextViewText(R.id.txtWidgetSub, "Belum terhubung ke Apps Script")
             views.setTextViewText(R.id.txtWidgetTodo, "Ketuk untuk tempel URL Apps Script")
             appWidgetManager.updateAppWidget(appWidgetId, views)
             return
@@ -76,15 +96,13 @@ class VierWidgetProvider : AppWidgetProvider() {
 
         thread {
             try {
-                val conn = (URL(widgetUrl).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    instanceFollowRedirects = true
-                    connectTimeout = 10000
-                    readTimeout = 10000
+                val body = fetchFollowingRedirects(widgetUrl).trim()
+                if (!body.startsWith("{")) {
+                    views.setTextViewText(R.id.txtWidgetSub, "Cek Deploy Apps Script: Who has access = Anyone")
+                    appWidgetManager.updateAppWidget(appWidgetId, views)
+                    return@thread
                 }
-                val body = conn.inputStream.bufferedReader().use { it.readText() }
                 val json = JSONObject(body)
-
                 val level = json.optInt("level", 1)
                 val xp = json.optInt("xp", 0)
                 val streak = json.optInt("streak", 0)
@@ -92,15 +110,17 @@ class VierWidgetProvider : AppWidgetProvider() {
                 val nextTodo = json.optString("nextTodo", "Semua tugas beres!")
                 val saldo = json.optLong("saldo", 0L)
                 val saldoRp = "Rp " + NumberFormat.getNumberInstance(Locale("id", "ID")).format(saldo)
+                val timeNow = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 
-                views.setTextViewText(R.id.txtWidgetTitle, "Vier Evolving • Lv $level ($xp XP)")
+                views.setTextViewText(R.id.txtWidgetTitle, "Vier Evolving • Lv $level")
+                views.setTextViewText(R.id.txtWidgetSub, "$xp XP • Sync $timeNow")
                 views.setTextViewText(R.id.txtWidgetStreak, "🔥 ${streak}h")
                 views.setTextViewText(R.id.txtWidgetHabit, "🌿 $habit")
                 views.setTextViewText(R.id.txtWidgetSaldo, saldoRp)
                 views.setTextViewText(R.id.txtWidgetTodo, "🎯 $nextTodo")
                 appWidgetManager.updateAppWidget(appWidgetId, views)
             } catch (_: Exception) {
-                views.setTextViewText(R.id.txtWidgetTodo, "Ketuk ↻ untuk memuat ulang data")
+                views.setTextViewText(R.id.txtWidgetSub, "Gagal sync • ketuk ↻ untuk coba lagi")
                 appWidgetManager.updateAppWidget(appWidgetId, views)
             }
         }
