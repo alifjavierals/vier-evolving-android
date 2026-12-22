@@ -20,9 +20,9 @@
 
     <application
         android:allowBackup="true"
-        android:icon="@drawable/ic_launcher_vier"
+        android:icon="@drawable/ic_launcher_vier_photo"
         android:label="Vier Evolving"
-        android:roundIcon="@drawable/ic_launcher_vier"
+        android:roundIcon="@drawable/ic_launcher_vier_photo"
         android:supportsRtl="true"
         android:theme="@style/Theme.VierEvolving"
         android:usesCleartextTraffic="true">
