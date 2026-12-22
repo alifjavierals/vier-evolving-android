@@ -100,25 +100,31 @@ class MainActivity : AppCompatActivity() {
                 this@MainActivity.filePathCallback = filePathCallback
                 cameraPhotoUri = null
                 return try {
+                    val photoFile = File.createTempFile("vier_cam_", ".jpg", cacheDir)
+                    val uri = FileProvider.getUriForFile(
+                        this@MainActivity,
+                        "${applicationContext.packageName}.fileprovider",
+                        photoFile
+                    )
+                    cameraPhotoUri = uri
+
+                    val camIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                        putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                        addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+
                     if (fileChooserParams?.isCaptureEnabled == true) {
-                        val photoFile = File.createTempFile("vier_cam_", ".jpg", cacheDir)
-                        val uri = FileProvider.getUriForFile(
-                            this@MainActivity,
-                            "${applicationContext.packageName}.fileprovider",
-                            photoFile
-                        )
-                        cameraPhotoUri = uri
-                        val camIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
-                            putExtra(MediaStore.EXTRA_OUTPUT, uri)
-                            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
                         fileChooserLauncher.launch(camIntent)
                     } else {
-                        val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                        val galleryIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
                             type = "image/*"
                         }
-                        fileChooserLauncher.launch(intent)
+                        val chooser = Intent.createChooser(galleryIntent, "Ambil Foto atau Pilih Galeri").apply {
+                            putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camIntent))
+                        }
+                        fileChooserLauncher.launch(chooser)
                     }
                     true
                 } catch (e: Exception) {
